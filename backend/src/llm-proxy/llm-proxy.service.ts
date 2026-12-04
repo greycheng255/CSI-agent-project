@@ -356,6 +356,7 @@ export class LlmProxyService {
     orgId: string,
     workspaceId: string | undefined,
     payload: Record<string, unknown>,
+    gateway?: { base_url: string; api_key: string },
   ): Promise<ForwardResult> {
     const endpoint = (payload.endpoint as string) || 'chat/completions';
     const isGet = endpoint === 'models';
@@ -371,7 +372,7 @@ export class LlmProxyService {
         (payload.agent_run_id ? ` run=${String(payload.agent_run_id)}` : '') +
         (workspaceId ? ` ws=${workspaceId}` : ''),
     );
-    const cfg = await this.entitlementService.resolveLlmConfig(orgId);
+    const cfg = gateway ?? await this.entitlementService.resolveLlmConfig(orgId);
     if (!cfg) {
       throw new ContractError(
         409,

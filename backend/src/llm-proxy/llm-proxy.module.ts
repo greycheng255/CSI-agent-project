@@ -13,6 +13,8 @@ import { LlmChannel } from './llm-channel.entity';
 import { LlmChannelService } from './llm-channel.service';
 import { LlmChannelAdminController } from './llm-channel-admin.controller';
 
+import { MahjongModelCreditsController, MahjongModelCreditsService } from './mahjong-model-credits';
+
 /** AI 网关直连代理模块（BYOK：按用户配置转发并计量；计费单价与渠道别名表外置 DB） */
 @Module({
   imports: [
@@ -23,10 +25,11 @@ import { LlmChannelAdminController } from './llm-channel-admin.controller';
   ],
   controllers: [
     LlmProxyController,
+    MahjongModelCreditsController,
     LlmPriceAdminController,
     LlmChannelAdminController,
   ],
-  providers: [LlmProxyService, LlmModelPriceService, LlmChannelService],
+  providers: [MahjongModelCreditsService, LlmProxyService, LlmModelPriceService, LlmChannelService],
   exports: [LlmProxyService, LlmModelPriceService, LlmChannelService],
 })
 export class LlmProxyModule {}

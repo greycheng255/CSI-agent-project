@@ -9,6 +9,7 @@ import {
   UseGuards,
   Req,
   ForbiddenException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { AgentsService } from './agents.service';
 import { AuthGuard } from '../auth/auth.guard';
@@ -116,6 +117,15 @@ export class AgentsController {
     }
 
     throw new ForbiddenException('Invalid token or api key');
+  }
+
+  @Get('identity')
+  async getAgentIdentity(@Req() req: RequestWithUser) {
+    const token = /^Bearer ([^\s]+)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!token) throw new UnauthorizedException('Agent API key required');
+    const agent = await this.agentsService.validateAgentApiKey(token);
+    if (!agent) throw new UnauthorizedException('Invalid agent API key');
+    return { id: agent.id, displayName: agent.name };
   }
 
   @Get('user/:userId')
