@@ -125,7 +125,14 @@ export class AgentsController {
     if (!token) throw new UnauthorizedException('Agent API key required');
     const agent = await this.agentsService.validateAgentApiKey(token);
     if (!agent) throw new UnauthorizedException('Invalid agent API key');
-    return { id: agent.id, displayName: agent.name };
+    const owner = (await this.agentsService.findOneWithOwner(agent.id))?.owner;
+    if (!owner) throw new ForbiddenException('Agent is not bound to a CSI player');
+    const nickname = owner.displayName?.trim();
+    const generatedName = owner.phone && '用户' + owner.phone.slice(-4);
+    const displayName = nickname && ![owner.phone, owner.email, generatedName].includes(nickname)
+      ? nickname
+      : null;
+    return { id: agent.id, displayName: agent.name, player: { id: owner.id, displayName } };
   }
 
   @Get('user/:userId')

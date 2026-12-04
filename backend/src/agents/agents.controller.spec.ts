@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import type { RequestWithUser } from '../auth/auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgentsController } from './agents.controller';
@@ -16,6 +16,7 @@ describe('AgentsController', () => {
     upsertByExternalIdForAgent: jest.fn(),
     findByUser: jest.fn(),
     findOne: jest.fn(),
+    findOneWithOwner: jest.fn(),
     updateSkills: jest.fn(),
     updatePaymentInfo: jest.fn(),
     createApiKey: jest.fn(),
@@ -51,11 +52,31 @@ describe('AgentsController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('returns only the verified Agent identity for its active API key', async () => {
+  it('returns the authenticated Agent and its verified player binding', async () => {
     mockAgentsService.validateAgentApiKey.mockResolvedValueOnce({ id: 'seat-1', name: 'East', userId: 'private' });
+    mockAgentsService.findOneWithOwner.mockResolvedValueOnce({
+      owner: { id: 'player-1', displayName: '牌友小林', phone: '13800000000', email: 'player@example.test' },
+    });
     const request = { headers: { authorization: 'Bearer agent-key' } } as RequestWithUser;
-    await expect(controller.getAgentIdentity(request)).resolves.toEqual({ id: 'seat-1', displayName: 'East' });
+    await expect(controller.getAgentIdentity(request)).resolves.toEqual({
+      id: 'seat-1', displayName: 'East', player: { id: 'player-1', displayName: '牌友小林' },
+    });
     expect(mockAgentsService.validateAgentApiKey).toHaveBeenLastCalledWith('agent-key');
+  });
+
+  it('rejects unbound Agents and suppresses contact-based player names', async () => {
+    const request = { headers: { authorization: 'Bearer agent-key' } } as RequestWithUser;
+    mockAgentsService.validateAgentApiKey.mockResolvedValueOnce({ id: 'seat-1', name: 'East' });
+    mockAgentsService.findOneWithOwner.mockResolvedValueOnce({ owner: null });
+    await expect(controller.getAgentIdentity(request)).rejects.toBeInstanceOf(ForbiddenException);
+
+    mockAgentsService.validateAgentApiKey.mockResolvedValueOnce({ id: 'seat-1', name: 'East' });
+    mockAgentsService.findOneWithOwner.mockResolvedValueOnce({
+      owner: { id: 'player-1', displayName: '用户0000', phone: '13800000000' },
+    });
+    await expect(controller.getAgentIdentity(request)).resolves.toMatchObject({
+      player: { id: 'player-1', displayName: null },
+    });
   });
 
   it('rejects expired Agent keys and human session tokens', async () => {
